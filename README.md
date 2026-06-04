@@ -21,28 +21,6 @@ screen-lock mode and an AI companion are planned for later.
   out the timer.
 - **Launch at login** toggle.
 
-## Build & run
-
-### Option A — no Xcode required (Command Line Tools only)
-
-```sh
-./build.sh
-open build/CoolDown.app
-```
-
-Look for the **paw icon** in your menu bar. Use **Take a break now** to preview the
-overlay immediately.
-
-### Option B — with full Xcode
-
-```sh
-brew install xcodegen
-xcodegen generate
-open CoolDown.xcodeproj   # then press ⌘R
-```
-
-Requires macOS 14+.
-
 ## Try it quickly
 
 In **Settings…**, set *Work session* to 5 min and *Idle counts as a break after*
