@@ -18,10 +18,13 @@ final class AnimalScene: SKScene {
 
     private var walkFrames: [SKTexture] = []
     private var sitFrames: [SKTexture] = []
+    private var approachFrames: [SKTexture] = []
+    private var idleFrames: [SKTexture] = []
     private var proceduralFrames: [AnimalState: [SKTexture]] = [:]
 
     private var yNear: CGFloat = 0   // bottom of screen = closest = biggest
     private var yFar: CGFloat = 0    // higher up = farthest = smallest
+    private var walkNodeSize: CGSize = .zero // restore size after an approach
 
     init(size: CGSize, animal: Animal, photo: SKTexture?) {
         self.animal = animal
@@ -39,11 +42,17 @@ final class AnimalScene: SKScene {
 
         let walk = AnimalImageProvider.shared.frames(for: animal, state: "walk")
         let sit = AnimalImageProvider.shared.frames(for: animal, state: "sit")
+        let approach = AnimalImageProvider.shared.frames(for: animal, state: "approach")
+        let idle = AnimalImageProvider.shared.frames(for: animal, state: "idle")
 
         if let walk, !walk.isEmpty {
             walkFrames = walk
             sitFrames = sit ?? []
+            approachFrames = approach ?? []
             setupFrameLife(reference: walk[0])
+        } else if let idle, !idle.isEmpty {
+            idleFrames = idle
+            setupStaticIdle(reference: idle[0])
         } else if let photo {
             setupPhotoLife(photo)
         } else {
@@ -65,6 +74,7 @@ final class AnimalScene: SKScene {
 
         let node = SKSpriteNode(texture: reference)
         node.size = CGSize(width: baseHeight * aspect, height: baseHeight)
+        walkNodeSize = node.size
         node.anchorPoint = CGPoint(x: 0.5, y: 0.0) // feet on the floor line
 
         // Start already on-screen so there's no slow entrance.
@@ -94,10 +104,41 @@ final class AnimalScene: SKScene {
 
     private func liveFrames() {
         let next: () -> Void = { [weak self] in self?.liveFrames() }
-        if !sitFrames.isEmpty, Int.random(in: 0..<10) < 3 {
+        switch Int.random(in: 0..<10) {
+        case 0 where !approachFrames.isEmpty:
+            approachMoment(then: next)
+        case 1...3 where !sitFrames.isEmpty:
             sitRest(duration: Double.random(in: 3.5...6.5), then: next)
-        } else {
+        default:
             roam(to: randomFloorPoint(), then: next)
+        }
+    }
+
+    /// Occasionally the cat strolls to the middle and walks straight up toward
+    /// the viewer (front-facing, growing), then backs off and resumes roaming.
+    private func approachMoment(then completion: @escaping () -> Void) {
+        let center = CGPoint(x: size.width * 0.5, y: (yNear + yFar) / 2)
+        roam(to: center) { [weak self] in self?.beginApproach(then: completion) }
+    }
+
+    private func beginApproach(then completion: @escaping () -> Void) {
+        guard let container, let sprite, let first = approachFrames.first else { return completion() }
+        container.xScale = abs(container.xScale) // face forward
+        let aspect = first.size().width / max(first.size().height, 1)
+        let height = size.height * 0.62
+        sprite.size = CGSize(width: height * aspect, height: height)
+        sprite.setScale(1)
+        sprite.position = .zero
+
+        let play = SKAction.animate(with: approachFrames, timePerFrame: 0.09, resize: false, restore: false)
+        sprite.run(.sequence([play, .wait(forDuration: 0.7), .fadeOut(withDuration: 0.25)])) { [weak self] in
+            guard let self, let container = self.container, let sprite = self.sprite else { return completion() }
+            sprite.size = self.walkNodeSize
+            sprite.texture = self.walkFrames.first
+            let p = self.randomFloorPoint()
+            container.position = p
+            sprite.setScale(self.depthScale(forY: p.y))
+            sprite.run(.fadeIn(withDuration: 0.25)) { completion() }
         }
     }
 
@@ -135,6 +176,29 @@ final class AnimalScene: SKScene {
             self?.sprite?.removeAction(forKey: "anim")
             completion()
         }
+    }
+
+    // MARK: - Static idle mode (close-up resting animal, no roaming)
+
+    private func setupStaticIdle(reference: SKTexture) {
+        let aspect = reference.size().width / max(reference.size().height, 1)
+        let width = size.width * 0.5
+        let node = SKSpriteNode(texture: reference)
+        node.size = CGSize(width: width, height: width / aspect)
+        node.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+
+        let box = SKNode()
+        box.position = CGPoint(x: size.width * 0.5, y: size.height * 0.46)
+        box.addChild(node)
+        addChild(box)
+        container = box
+        sprite = node
+
+        node.run(.repeatForever(.animate(with: idleFrames, timePerFrame: 0.13,
+                                         resize: false, restore: false)))
+        let inhale = SKAction.scale(to: 1.02, duration: 1.9); inhale.timingMode = .easeInEaseOut
+        let exhale = SKAction.scale(to: 1.0, duration: 1.9); exhale.timingMode = .easeInEaseOut
+        node.run(.repeatForever(.sequence([inhale, exhale])))
     }
 
     // MARK: - Single-photo amble (fallback)
