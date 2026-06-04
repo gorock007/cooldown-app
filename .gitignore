@@ -1,0 +1,15 @@
+# Build output
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+
+# macOS
+.DS_Store
+
+# Swift / SwiftPM
+.build/
+*.swiftpm
+
+# Misc
+*.log

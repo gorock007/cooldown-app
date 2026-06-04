@@ -1,0 +1,28 @@
+# XcodeGen spec. Use this only if you have full Xcode installed:
+#   brew install xcodegen && xcodegen generate && open CoolDown.xcodeproj
+# Otherwise build with ./build.sh (uses swiftc + Command Line Tools, no Xcode needed).
+name: CoolDown
+options:
+  bundleIdPrefix: com.cooldown
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+targets:
+  CoolDown:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Resources/Animals
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cooldown.app
+        PRODUCT_NAME: CoolDown
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Resources/Info.plist
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
